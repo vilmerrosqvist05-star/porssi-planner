@@ -192,6 +192,10 @@ async function main() {
     return;
   }
 
+  if (cmd === "run" && !(env("MELCLOUD_EMAIL", "") && env("MELCLOUD_PASSWORD", ""))) {
+    console.log("MELCloud secrets are not set yet; nothing to do.");
+    return;
+  }
   const key = await login();
   const devs = await devices(key);
   if (!devs.length) throw new Error("no devices on this MELCloud account");
