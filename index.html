@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pörssi Planner</title>
+<meta name="description" content="Free planner for Finnish spot-price electricity: see today's and tomorrow's prices and the cheapest time to run your appliances.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e9eaec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pörssi">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#e9eaec,#141517);--low:light-dark(#ffffff,#1b1c1f);--ink:light-dark(#0d0d0e,#ececed);
+  --mute:light-dark(#5c6066,#9b9ea4);--line:light-dark(#cfd1d5,#2b2d31);--or:light-dark(#ff4f00,#ff6a26);
+  --orsoft:light-dark(#ffe3d6,#3a2117);--bar:light-dark(#2a2b2e,#c9cbcf);--warn:light-dark(#c2410c,#ff8a57)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--low);color:var(--ink);font:16px/1.5 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--bg)}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap}
+h1{font-size:16px;font-weight:600;margin:0;letter-spacing:-.01em}
+h2{font-size:clamp(24px,3vw,32px);font-weight:500;line-height:1.05;letter-spacing:-.02em;margin:0}
+.src{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:7px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--mute)}.dot.on{background:var(--or)}
+.read{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));gap:12px clamp(20px,5vw,72px);align-items:end;margin:clamp(24px,4vw,44px) 0 18px}
+@media(max-width:640px){.read{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.read .big{grid-column:1/-1}}
+.lab{font-size:13px;color:var(--mute)}
+.big .v{font-size:clamp(56px,10vw,112px);font-weight:500;line-height:.95;letter-spacing:-.045em}
+.big .v small{font-size:.22em;letter-spacing:0;color:var(--mute);margin-left:.4em;font-weight:400}
+.mid .v{font-size:clamp(20px,2.4vw,28px);font-weight:500;letter-spacing:-.02em;line-height:1.15}
+.mid .s{font-size:14px;color:var(--mute)}
+.brk{font-size:14px;color:var(--mute);margin-top:8px}.brk b{color:var(--or);font-weight:500}
+[hidden]{display:none!important}
+.fees{background:var(--bg)}
+.fg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px;margin-top:18px}
+@media(max-width:860px){.fg{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:0;border-top:1px solid var(--ink);margin:0;padding:12px 0 0;display:flex;flex-direction:column;gap:10px}
+legend{font-weight:500;font-size:17px;padding:0 8px 0 0}
+.fg label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.fg input,.fg select{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--low);color:var(--ink);font:16px Geist,sans-serif;padding:0 12px;width:100%}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.fg small{font-size:13px;color:var(--mute)}.fg small a{color:inherit}
+
+.spike{font-size:14px;color:var(--warn);margin:0 0 8px}
+svg#chart{display:block;width:100%;height:clamp(170px,26vw,260px);touch-action:pan-y;cursor:crosshair}
+.tip{font-size:14px;min-height:1.6em;color:var(--mute);margin-top:6px}
+.tip b{color:var(--ink);font-weight:500}
+.key{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.key i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+.sh{display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap;margin-bottom:8px}
+.list{border-top:1px solid var(--ink)}
+.ap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:10px 28px;padding:18px 12px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
+.ap:hover{background:color-mix(in srgb,var(--bg) 45%,transparent)}
+.ap[aria-pressed=true]{background:var(--bg)}
+.ap[aria-pressed=true]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--or)}
+@media(max-width:760px){.ap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ap .nm{grid-column:1/-1}}
+.nm .n{font-size:19px;font-weight:500;letter-spacing:-.01em;display:flex;justify-content:space-between;gap:8px}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--low)}
+.step button{width:40px;height:40px;border:0;background:none;color:var(--ink);font:500 18px Geist,sans-serif;cursor:pointer;border-radius:999px}
+.step button:hover{background:var(--bg)}
+.step span{min-width:4.6em;text-align:center;font-size:15px}
+.kwh{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:0 14px 0 6px;height:42px;background:var(--low);font-size:15px;color:var(--mute)}
+.kwh input{width:4.2em;border:0;background:none;color:var(--ink);font:16px Geist,sans-serif;text-align:right;padding:6px 2px}
+.x{border:0;background:none;color:var(--mute);font:14px Geist,sans-serif;cursor:pointer;padding:4px 0;min-height:32px}
+.x:hover{color:var(--warn)}
+.res .lab{margin-bottom:2px}
+.res .t{font-size:clamp(20px,2.2vw,26px);font-weight:500;letter-spacing:-.02em;line-height:1.15}
+.res .c{font-size:14px;color:var(--mute)}
+.res.best .t{color:var(--or)}
+.res .save{color:var(--ink);font-weight:500}
+.add{margin-top:22px;display:flex;flex-direction:column;gap:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--low);color:var(--ink);border-radius:999px;height:44px;padding:0 18px;font:15px Geist,sans-serif;cursor:pointer}
+.chip:hover{border-color:var(--ink)}
+form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+form input{height:44px;border:1px solid var(--line);border-radius:999px;background:var(--low);color:var(--ink);font:16px Geist,sans-serif;padding:0 16px}
+#fName{flex:1 1 200px}#fKwh,#fHours{width:120px}
+.go{height:44px;border:0;border-radius:999px;background:var(--ink);color:var(--low);font:500 15px Geist,sans-serif;padding:0 22px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,.ap:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+details{border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:500;font-size:17px;min-height:32px}
+.note{font-size:14px;color:var(--mute);max-width:70ch}
+footer{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4px;margin-top:28px}
+footer a{color:inherit}
+@media(prefers-reduced-motion:no-preference){.ap{transition:background .15s}}
+</style>
+</head>
+<body>
+<section class="band top">
+ <div class="wrap">
+  <header><h1>Pörssi Planner</h1><button type="button" class="chip" id="install" hidden>Install app</button><div class="src"><span class="dot" id="srcdot"></span><span id="srctext">Loading prices…</span></div></header>
+  <div class="read">
+   <div class="big"><div class="lab" id="nowLab">Now, your total price</div><div class="v" id="nowPrice">–<small>c/kWh</small></div><div class="brk" id="brk"></div></div>
+   <div class="mid"><div class="lab">Cheapest hour ahead</div><div class="v" id="cheapT">–</div><div class="s" id="cheapS"></div></div>
+   <div class="mid"><div class="lab">Priciest hour ahead</div><div class="v" id="dearT">–</div><div class="s" id="dearS"></div></div>
+  </div>
+  <p class="spike" id="spike" hidden></p>
+  <svg id="chart" role="img" aria-label="Total price per 15 minutes, today and tomorrow"></svg>
+  <div class="tip" id="tip">Point at the scale to read any 15 minutes.</div>
+  <div class="key"><span><i style="background:var(--or)"></i>Best slot overall</span><span><i style="border:1.5px solid var(--or)"></i>Best slot today</span><span><i style="background:var(--bar);opacity:.3"></i>Past</span></div>
+ </div>
+</section>
+<section class="band">
+ <div class="wrap">
+  <div class="sh"><h2>When to run what</h2><span class="lab" id="horizon"></span></div>
+  <div class="list" id="apps"></div>
+  <div class="add">
+   <div class="chips" id="chips"></div>
+   <form id="addForm" autocomplete="off">
+    <input id="fName" required maxlength="40" placeholder="Other appliance" aria-label="Appliance name">
+    <input id="fKwh" type="number" inputmode="decimal" min="0.1" max="200" step="0.1" required placeholder="kWh" aria-label="Energy in kWh">
+    <input id="fHours" type="number" inputmode="decimal" min="0.25" max="24" step="0.25" required placeholder="Hours" aria-label="Runs for, hours">
+    <button class="go" type="submit">Add</button>
+   </form>
+  </div>
+ </div>
+</section>
+<section class="band fees" id="fees">
+ <div class="wrap">
+  <div class="sh"><h2>Your fees</h2><span class="lab" id="fixed"></span></div>
+  <p class="note">Every price on this page is spot price plus these, all in cents per kWh including VAT 25.5%. Negative spot prices get no VAT. Pick a preset or type the figures from your own bills; they stay in this browser.</p>
+  <div class="fg">
+   <fieldset><legend>Electricity retailer</legend>
+    <label>Preset<select id="rPre"></select></label>
+    <label>Name<input id="rName" maxlength="50"></label>
+    <div class="two"><label>Margin, c/kWh<input id="rMargin" type="number" inputmode="decimal" step="0.01"></label>
+    <label>Monthly fee, €<input id="rFee" type="number" inputmode="decimal" step="0.01" min="0"></label></div>
+    <small id="rNote"></small>
+   </fieldset>
+   <fieldset><legend>Grid company (transfer)</legend>
+    <label>Preset<select id="gPre"></select></label>
+    <label>Name<input id="gName" maxlength="50"></label>
+    <label>Tariff<select id="gMode"><option value="flat">Same price all day</option><option value="tou">Day and night price</option></select></label>
+    <div class="two" id="gFlatRow"><label>Transfer, c/kWh<input id="gFlat" type="number" inputmode="decimal" step="0.01" min="0"></label>
+    <label>Monthly fee, €<input id="gFee" type="number" inputmode="decimal" step="0.01" min="0"></label></div>
+    <div id="gTou" class="two">
+     <label>Day, c/kWh<input id="gDay" type="number" inputmode="decimal" step="0.01" min="0"></label>
+     <label>Night, c/kWh<input id="gNight" type="number" inputmode="decimal" step="0.01" min="0"></label>
+     <label>Day starts, hour<input id="gFrom" type="number" inputmode="numeric" step="1" min="0" max="23"></label>
+     <label>Day ends, hour<input id="gTo" type="number" inputmode="numeric" step="1" min="1" max="24"></label>
+    </div>
+    <small id="gNote"></small>
+   </fieldset>
+   <fieldset><legend>Electricity tax</legend>
+    <label>Tax, c/kWh<input id="tax" type="number" inputmode="decimal" step="0.001" min="0"></label>
+    <small>Household rate 2.92 c/kWh incl. VAT since April 2026, per <a href="https://vero.fi/en/businesses-and-corporations/taxes-and-charges/excise-taxation/sahkovero/Tax-rates-on-electricity-and-certain-fuels/" target="_blank" rel="noopener">vero.fi</a>.</small>
+    <p class="note" id="costLine"></p>
+    <button type="button" class="x" id="reset" style="align-self:flex-start">Reset to defaults</button>
+   </fieldset>
+  </div>
+  <footer style="margin-top:36px">
+   <span>Finnish day-ahead prices in 15-minute slots from <a href="https://spot-hinta.fi" target="_blank" rel="noopener">spot-hinta.fi</a>. VAT 25.5% is added to positive spot prices only. Tomorrow's prices usually arrive around 14:00 Finnish time. Your appliances and fees stay on this device. Free and open source; no account, no ads.</span>
+  </footer>
+ </div>
+</section>
+<script>{
+const SNAPSHOT={"start":"2026-12-14T00:00:00+02:00","stepMin":15,"source":"spot-hinta.fi","fetchedAt":"2026-12-14T13:44:00Z","prices":[0.14662,0.13977,0.13573,0.12381,0.10192,0.09572,0.09679,0.10731,0.11581,0.11106,0.11352,0.11471,0.10153,0.10257,0.10549,0.10924,0.1109,0.1133,0.09409,0.09411,0.11561,0.09075,0.10897,0.11945,0.13599,0.1474,0.14999,0.17435,0.1258,0.15,0.17814,0.20605,0.18193,0.211,0.2206,0.23608,0.22004,0.224,0.24698,0.24744,0.24826,0.25346,0.28706,0.25067,0.24745,0.23084,0.25408,0.28405,0.24827,0.24986,0.26077,0.2835,0.24962,0.29126,0.28265,0.29034,0.26591,0.28115,0.28849,0.344,0.28743,0.33345,0.34975,0.35793,0.33038,0.35508,0.34999,0.36428,0.36583,0.3624,0.35794,0.35796,0.33371,0.34895,0.35505,0.35193,0.32655,0.34399,0.33324,0.30475,0.31805,0.30593,0.2826,0.25395,0.24585,0.24627,0.21733,0.18872,0.22687,0.22399,0.17798,0.16098,0.17562,0.1781,0.1706,0.15,0.15183,0.15,0.14999,0.14999,0.15638,0.15,0.14999,0.14999,0.15,0.14999,0.136,0.13369,0.12736,0.11099,0.10457,0.10002,0.1057,0.10001,0.07195,0.06355,0.11126,0.10201,0.07325,0.0778,0.12937,0.13153,0.11999,0.11493,0.17508,0.15,0.14392,0.11995,0.17368,0.14999,0.13463,0.10654,0.15,0.13787,0.13023,0.08563,0.12854,0.0816,0.07653,0.07612,0.10435,0.07606,0.07305,0.07312,0.09397,0.06987,0.07131,0.0726,0.08378,0.06592,0.06229,0.06295,0.08214,0.06742,0.06282,0.06741,0.06584,0.06584,0.06585,0.06877,0.05686,0.05906,0.06175,0.06606,0.05376,0.05438,0.05555,0.05857,0.05379,0.05543,0.05918,0.06686,0.06,0.06032,0.0636,0.06807,0.06,0.05856,0.0625,0.06773,0.04999,0.04754,0.04803,0.05023,0.04629,0.0466,0.04999,0.05143,0.05041,0.0485,0.04994,0.04918]};
+const TZ="Europe/Helsinki",VAT=0.255,STEP=15*60000;
+const $=id=>document.getElementById(id);
+const fT=new Intl.DateTimeFormat("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
+const fD=new Intl.DateTimeFormat("en-GB",{timeZone:TZ,weekday:"short",day:"numeric",month:"short"});
+const fK=new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"});
+const t=ms=>fT.format(ms),dk=ms=>fK.format(ms);
+function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+const PRESETS=[
+ {key:"wash",name:"Washing machine",kwh:0.9,hours:2},
+ {key:"dish",name:"Dishwasher",kwh:1.1,hours:3},
+ {key:"dryer",name:"Tumble dryer",kwh:2.5,hours:1.5},
+ {key:"sauna",name:"Sauna",kwh:9,hours:1.5},
+ {key:"ev",name:"EV charging",kwh:11,hours:4},
+ {key:"water heater",name:"Water heater",kwh:6,hours:3}];
+const DEFAULTS=["wash","dish","dryer","sauna","ev"].map(k=>({...PRESETS.find(p=>p.key===k)}));
+let apps=(store("pp.apps")||DEFAULTS).filter(a=>a&&a.name).map(a=>({name:String(a.name).slice(0,40),kwh:+a.kwh||1,hours:+a.hours||1}));
+const RETAIL=[{name:"Vattenfall Optimi Pörssisähkö",margin:.5,fee:5.95,note:"Spot + 0.50 c/kWh, 5.95 € a month (new customers often get months free)."}];
+const GRID=[{name:"Helen Sähköverkko, Yleissiirto",mode:"flat",flat:4.44,fee:6.01,note:"Helsinki, fuse up to 3×63 A. Prices from 2026."},
+ {name:"Helen Sähköverkko, Aikasiirto",mode:"tou",day:2.82,night:1.48,from:7,to:22,fee:19.09,note:"Day 07–22. Also a power fee of 1.73 € per kW a month, which this page doesn't count."}];
+const DEF={r:{name:"Vattenfall Optimi Pörssisähkö",margin:.5,fee:5.95},g:{...GRID[0]},tax:2.92};
+const clone=o=>JSON.parse(JSON.stringify(o));
+let cfg=store("pp.fees");
+if(!cfg||!cfg.r||!cfg.g){cfg=clone(DEF);const o=store("pp.cost");if(o){if(isFinite(+o.margin))cfg.r.margin=+o.margin;if(+o.transfer>0)cfg.g={name:"My grid company",mode:"flat",flat:+o.transfer,fee:0};if(isFinite(+o.tax))cfg.tax=+o.tax}}
+delete cfg.g.note;if(cfg.r.name==="Optimi Pörssisähkö")cfg.r.name="Vattenfall Optimi Pörssisähkö";
+let sel=store("pp.sel");if(typeof sel!=="number"||!apps[sel])sel=apps.length?0:null;
+let data=null,source=null;
+const save=()=>{store("pp.apps",apps);store("pp.sel",sel)};
+
+function fromSnap(s){const t0=Date.parse(s.start),st=(s.stepMin||15)*60000,o=[];
+ s.prices.forEach((p,i)=>{for(let j=0;j<st/STEP;j++)o.push({t:t0+i*st+j*STEP,p:+p})});return o}
+function fromSH(arr){const r=arr.map(x=>({t:Date.parse(x.DateTime),p:+x.PriceNoTax})).filter(x=>isFinite(x.t)&&isFinite(x.p)).sort((a,b)=>a.t-b.t);
+ if(r.length<2)return null;const st=Math.max(1,Math.round((r[1].t-r[0].t)/STEP)),o=[];r.forEach(x=>{for(let j=0;j<st;j++)o.push({t:x.t+j*STEP,p:x.p})});return o}
+function setData(s,src){if(!s||!s.length)return;if(data&&s[s.length-1].t<data[data.length-1].t)return;data=s;source=src;render()}
+async function loadLive(){try{const c=new AbortController();setTimeout(()=>c.abort(),7000);
+ const r=await fetch("https://api.spot-hinta.fi/TodayAndDayForward",{signal:c.signal});if(r.ok)setData(fromSH(await r.json()),{kind:"live",at:Date.now()})}catch(e){}}
+async function loadSaved(){try{const r=await fetch("prices.json",{cache:"no-cache"});if(!r.ok)return;const d=await r.json();
+ if(d&&Array.isArray(d.prices)&&typeof d.start==="string")setData(fromSnap(d),{kind:"saved",at:Date.parse(d.fetchedAt)||null})}catch(e){}}
+
+const spotVat=p=>(p>0?p*(1+VAT):p)*100;
+const hourOf=ms=>+fT.format(ms).slice(0,2);
+const transfer=x=>{const g=cfg.g;if(g.mode!=="tou")return +g.flat||0;const h=hourOf(x.t),a=+g.from||0,b=+g.to||0,day=a<=b?h>=a&&h<b:h>=a||h<b;return +(day?g.day:g.night)||0};
+const total=x=>spotVat(x.p)+(+cfg.r.margin||0)+transfer(x)+(+cfg.tax||0);
+const c=(x,d=1)=>x.toFixed(d).replace("-","−");
+const eur=x=>(x<0?"−":"")+Math.abs(x).toFixed(2)+" €";
+const fmtH=h=>{const m=Math.round(h*60);return [m>=60?Math.floor(m/60)+" h":"",m%60?m%60+" min":""].filter(Boolean).join(" ")};
+function dayWord(ms){const d=dk(ms);return d===dk(Date.now())?"Today":d===dk(Date.now()+864e5)?"Tomorrow":fD.format(ms)}
+function cur(){const n=Date.now(),i=data.findIndex(s=>n>=s.t&&n<s.t+STEP);return i>=0?i:n<data[0].t?0:-1}
+function from(){return Math.max(0,cur())}
+function dayEnd(i){const d=dk(data[i].t);let j=i;while(j<data.length&&dk(data[j].t)===d)j++;return j}
+function dayStart(i){const d=dk(data[i].t);let j=i;while(j>0&&dk(data[j-1].t)===d)j--;return j}
+// cheapest continuous block of k slots starting in [a, b-k]
+function best(a,k,b){let s=0,bi=-1,bv=Infinity;for(let i=a;i<b;i++){s+=total(data[i]);if(i-a>=k)s-=total(data[i-k]);if(i-a>=k-1&&s<bv-1e-9){bv=s;bi=i-k+1}}return bi<0?null:{s:bi,avg:bv/k}}
+function plan(a){const k=Math.max(1,Math.round(a.hours*4)),f=from(),n=data.length,cost=x=>x.avg*a.kwh/100;
+ const td=best(f,k,dayEnd(f)),all=best(f,k,n),now=f+k<=n?best(f,k,f+k):null;
+ return {k,today:td&&{...td,cost:cost(td)},all:all&&{...all,cost:cost(all)},now:now&&cost(now)}}
+const span=(s,k)=>t(data[s].t)+"–"+t(data[s].t+k*STEP);
+
+function render(){
+ if(!data)return;
+ const ci=cur(),f=from(),s=source||{};
+ $("srcdot").className="dot"+(s.kind==="live"||s.kind==="saved"?" on":"");
+ $("srctext").textContent=s.kind==="live"?"Live from spot-hinta.fi":s.kind==="saved"?"Prices fetched "+(s.at?fD.format(s.at)+" "+t(s.at):""):"Built-in prices from "+fD.format(data[0].t);
+ $("nowLab").textContent=ci>=0?"Now, what you pay per kWh":"Prices shown are past, demo from "+fD.format(data[0].t);
+ {const x=data[f];$("brk").textContent="Spot "+c(spotVat(x.p),2)+" + margin "+c(+cfg.r.margin||0,2)+" + transfer "+c(transfer(x),2)+" + tax "+c(+cfg.tax||0,2)+", all incl. VAT";}
+ $("nowPrice").firstChild.textContent=c(total(data[f]));
+ const h=(dear)=>{let bi=f,bv=dear?-Infinity:Infinity;for(let i=f;i+4<=data.length;i++){let v=0;for(let j=0;j<4;j++)v+=total(data[i+j]);v/=4;if(dear?v>bv:v<bv){bv=v;bi=i}}return{bi,bv}};
+ const lo=h(false),hi=h(true);
+ $("cheapT").textContent=dayWord(data[lo.bi].t)+" "+t(data[lo.bi].t);$("cheapS").textContent=c(lo.bv)+" c/kWh for an hour";
+ $("dearT").textContent=dayWord(data[hi.bi].t)+" "+t(data[hi.bi].t);$("dearS").textContent=c(hi.bv)+" c/kWh for an hour";
+ const up=data.slice(f).map(x=>total(x)).sort((a,b)=>a-b),med=up[Math.floor(up.length/2)],sp=$("spike");
+ if(up.length>=8&&hi.bv>Math.max(2*med,25)){sp.hidden=false;sp.textContent="Price spike "+dayWord(data[hi.bi].t).toLowerCase()+" "+span(hi.bi,4)+": "+c(hi.bv)+" c/kWh, "+c(hi.bv/med)+"× the usual. Avoid heavy use then."}else sp.hidden=true;
+ {const lt=data[data.length-1].t,e=t(lt+STEP);$("horizon").textContent="Prices known through "+dayWord(lt).toLowerCase()+(e==="00:00"?"":" "+e);}
+ renderApps();renderChips();draw();
+ {const x=data[f];$("costLine").textContent="Right now: "+c(spotVat(x.p),2)+" + "+c(+cfg.r.margin||0,2)+" + "+c(transfer(x),2)+" + "+c(+cfg.tax||0,2)+" = "+c(total(x),2)+" c/kWh.";
+  const fx=(+cfg.r.fee||0)+(+cfg.g.fee||0);$("fixed").textContent="Monthly fees "+fx.toFixed(2)+" €, not in the per-kWh prices";}
+}
+
+function draw(){
+ const svg=$("chart");if(!data)return;
+ const W=svg.clientWidth||700,H=svg.clientHeight||220,L=30,R=4,T=22,B=24,ci=cur(),f=from(),s0=dayStart(f),n=data.length,N=n-s0;
+ svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+ const vals=data.slice(s0).map(x=>total(x)),mx=Math.max(...vals),mn=Math.min(0,...vals);
+ const st=mx>60?20:mx>30?10:mx>12?5:2,top=Math.ceil(mx/st)*st,bw=(W-L-R)/N,y=v=>T+(top-v)/(top-mn)*(H-T-B),X=i=>L+(i-s0)*bw;
+ const p=sel!=null&&apps[sel]?plan(apps[sel]):null,inAll=i=>p&&p.all&&i>=p.all.s&&i<p.all.s+p.k;
+ let g="";
+ for(let v=Math.ceil(mn/st)*st;v<=top;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${v}</text>`;
+ if(p&&p.today&&(!p.all||p.today.s!==p.all.s)){const a=X(p.today.s);g+=`<rect x="${a}" y="${T}" width="${p.k*bw}" height="${H-T-B}" fill="none" stroke="var(--or)" stroke-width="1.5"/>`}
+ if(p&&p.all){const a=X(p.all.s);g+=`<rect x="${a}" y="${T}" width="${p.k*bw}" height="${H-T-B}" fill="var(--orsoft)"/>`}
+ for(let i=s0;i<n;i++){const v=vals[i-s0],y0=y(Math.max(v,0)),y1=y(Math.min(v,0));
+  g+=`<rect x="${X(i)+bw*.12}" y="${y0}" width="${Math.max(bw*.76,.8)}" height="${Math.max(y1-y0,1)}" fill="${inAll(i)?"var(--or)":"var(--bar)"}" opacity="${ci>=0&&i<ci&&!inAll(i)?.28:1}"/>`}
+ let lastLab=-1e9;
+ for(let i=s0;i<n;i++){const hm=t(data[i].t);if(hm.endsWith(":00")&&+hm.slice(0,2)%(bw*24<36?6:3)===0){const x=X(i);
+  if(hm==="00:00"){g+=`<line x1="${x}" x2="${x}" y1="4" y2="${H-B+4}" stroke="var(--ink)" stroke-width="1"/><text x="${x+5}" y="13" font-size="12" font-weight="500" fill="var(--ink)">${dayWord(data[i].t)}</text>`}
+  if(x-lastLab>28){g+=`<text x="${x}" y="${H-6}" text-anchor="${i===s0?"start":"middle"}" font-size="11" fill="var(--mute)">${hm.slice(0,2)}</text>`;lastLab=x}}}
+ if(ci>=0){const x=X(ci)+(Date.now()-data[ci].t)/STEP*bw;g+=`<line x1="${x}" x2="${x}" y1="4" y2="${H-B}" stroke="var(--or)" stroke-width="2"/><text x="${x+5}" y="${T+8}" font-size="12" font-weight="500" fill="var(--or)">now</text>`}
+ svg.innerHTML=g;
+ svg.onpointermove=svg.onpointerdown=e=>{const r=svg.getBoundingClientRect(),i=s0+Math.floor(((e.clientX-r.left)/r.width*W-L)/bw);if(i<s0||i>=n)return;
+  const tp=$("tip");tp.textContent="";const b=document.createElement("b");b.textContent=dayWord(data[i].t)+" "+span(i,1)+"  "+c(total(data[i]),2)+" c/kWh";tp.append(b," total, spot "+c(spotVat(data[i].p),2)+" c with VAT")};
+}
+
+function res(label,r,k,extra,cls){const d=document.createElement("div");d.className="res"+(cls?" "+cls:"");
+ const l=document.createElement("div");l.className="lab";l.textContent=label;const v=document.createElement("div");v.className="t";const m=document.createElement("div");m.className="c";
+ if(!r){v.textContent="–";m.textContent=extra||""}else{v.textContent=(label==="Best today"?"":dayWord(data[r.s].t)+" ")+span(r.s,k);m.textContent=c(r.avg)+" c/kWh · "+eur(r.cost);if(extra){const sv=document.createElement("span");sv.className="save";sv.textContent=" · "+extra;m.append(sv)}}
+ d.append(l,v,m);return d}
+function renderApps(){
+ const box=$("apps");box.textContent="";
+ if(!apps.length){const p=document.createElement("p");p.className="note";p.style.padding="16px 0";p.textContent="Add an appliance below and its cheapest slot shows up here.";box.append(p)}
+ apps.forEach((a,i)=>{
+  const p=plan(a),el=document.createElement("div");el.className="ap";el.tabIndex=0;el.setAttribute("role","button");el.setAttribute("aria-pressed",sel===i);
+  const nm=document.createElement("div");nm.className="nm";
+  const n=document.createElement("div");n.className="n";const nt=document.createElement("span");nt.textContent=a.name;
+  const x=document.createElement("button");x.type="button";x.className="x";x.textContent="Remove";x.setAttribute("aria-label","Remove "+a.name);
+  x.onclick=e=>{e.stopPropagation();apps.splice(i,1);if(sel===i)sel=apps.length?0:null;else if(sel>i)sel--;save();render()};
+  n.append(nt,x);
+  const ctl=document.createElement("div");ctl.className="ctl";
+  const stp=document.createElement("div");stp.className="step";
+  const mk=(txt,lab,d)=>{const b=document.createElement("button");b.type="button";b.textContent=txt;b.setAttribute("aria-label",lab);b.onclick=e=>{e.stopPropagation();a.hours=Math.min(24,Math.max(.25,a.hours+d));save();render()};return b};
+  const hv=document.createElement("span");hv.textContent=fmtH(a.hours);
+  stp.append(mk("−","15 minutes shorter",-.25),hv,mk("+","15 minutes longer",.25));
+  const kw=document.createElement("label");kw.className="kwh";const ki=document.createElement("input");ki.type="number";ki.inputMode="decimal";ki.min="0.1";ki.step="0.1";ki.value=a.kwh;ki.id="kwh"+i;ki.setAttribute("aria-label","Energy for "+a.name+", kWh");
+  ki.onclick=e=>e.stopPropagation();ki.onkeydown=e=>e.stopPropagation();
+  ki.onchange=()=>{const v=parseFloat(ki.value);if(isFinite(v)&&v>0){a.kwh=Math.round(v*10)/10;save();render()}};
+  kw.append(ki,"kWh");ctl.append(stp,kw);nm.append(n,ctl);
+  const sv=p.all&&p.now!=null&&p.now-p.all.cost>=.005?"saves "+eur(p.now-p.all.cost)+" vs now":p.all&&p.now!=null?"same as starting now":"";
+  const tdNote=p.today?"":"Not enough time left today";
+  el.append(nm,res("Best today",p.today,p.k,tdNote),res("Best overall",p.all,p.k,p.all?sv:"Not enough known prices",p.all?"best":""));
+  const pick=()=>{sel=sel===i?null:i;save();render()};
+  el.onclick=pick;el.onkeydown=e=>{if(e.target===el&&(e.key==="Enter"||e.key===" ")){e.preventDefault();pick()}};
+  box.append(el)});
+}
+function renderChips(){const box=$("chips");box.textContent="";
+ PRESETS.filter(p=>!apps.some(a=>a.name.toLowerCase().includes(p.key)||(p.key==="ev"&&/^ev\b/i.test(a.name)))).forEach(p=>{
+  const b=document.createElement("button");b.type="button";b.className="chip";b.textContent="+ "+p.name;
+  b.onclick=()=>{apps.push({name:p.name,kwh:p.kwh,hours:p.hours});sel=apps.length-1;save();render()};box.append(b)})}
+
+$("addForm").addEventListener("submit",e=>{e.preventDefault();
+ const a={name:$("fName").value.trim().slice(0,40),kwh:Math.max(.1,+$("fKwh").value),hours:Math.min(24,Math.max(.25,Math.round(+$("fHours").value*4)/4))};
+ if(!a.name||!isFinite(a.kwh)||!isFinite(a.hours))return;apps.push(a);sel=apps.length-1;save();e.target.reset();render()});
+const F={rName:["r","name",0],rMargin:["r","margin",1],rFee:["r","fee",1],gName:["g","name",0],gMode:["g","mode",0],gFlat:["g","flat",1],gFee:["g","fee",1],gDay:["g","day",1],gNight:["g","night",1],gFrom:["g","from",1],gTo:["g","to",1],tax:[null,"tax",1]};
+const get=([o,k])=>o?cfg[o][k]:cfg[k];
+function fillPre(id,list,o){const el=$(id);el.textContent="";["Custom",...list.map(p=>p.name)].forEach((n,i)=>{const op=document.createElement("option");op.value=i-1;op.textContent=n;el.append(op)});
+ const m=list.findIndex(p=>Object.keys(p).every(k=>k==="note"||String(p[k])===String(cfg[o][k])));el.value=m;$(o+"Note").textContent=m>=0?list[m].note:""}
+function fillFees(){Object.entries(F).forEach(([id,f])=>{const v=get(f);$(id).value=v??""});
+ $("gTou").hidden=cfg.g.mode!=="tou";$("gFlat").parentNode.hidden=cfg.g.mode==="tou";fillPre("rPre",RETAIL,"r");fillPre("gPre",GRID,"g")}
+Object.entries(F).forEach(([id,f])=>$(id).addEventListener(id==="gMode"?"change":"input",e=>{let v=e.target.value;
+ if(f[2]){v=parseFloat(v);if(!isFinite(v))return}else v=v.slice(0,50);(f[0]?cfg[f[0]]:cfg)[f[1]]=v;
+ if(id==="gMode"&&v==="tou"){cfg.g.day??=cfg.g.flat??0;cfg.g.night??=cfg.g.flat??0;cfg.g.from??=7;cfg.g.to??=22}
+ if(id==="gMode"&&v==="flat")cfg.g.flat??=cfg.g.day??0;
+ store("pp.fees",cfg);if(id==="gMode")fillFees();else{fillPre("rPre",RETAIL,"r");fillPre("gPre",GRID,"g")}render()}));
+[["rPre",RETAIL,"r"],["gPre",GRID,"g"]].forEach(([id,list,o])=>$(id).addEventListener("change",e=>{const p=list[+e.target.value];if(!p)return;
+ cfg[o]=clone(p);delete cfg[o].note;store("pp.fees",cfg);fillFees();render()}));
+$("reset").onclick=()=>{cfg=clone(DEF);store("pp.fees",cfg);fillFees();render()};
+fillFees();
+const ro=new ResizeObserver(draw);ro.observe($("chart"));
+setData(fromSnap(SNAPSHOT),{kind:"built-in"});
+loadSaved();loadLive();
+setInterval(render,60000);
+setInterval(()=>{loadSaved();loadLive()},30*60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadSaved();loadLive()}});
+let deferred=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;$("install").hidden=false});
+$("install").onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$("install").hidden=true};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}</script>
+</body>
+</html>
