@@ -1,0 +1,49 @@
+name: Floor heating
+
+# Adjusts the Mitsubishi heat pump's room setpoint by spot price through MELCloud.
+# It only changes the heating when the repository variable HEAT_CONTROL is "on";
+# otherwise every run is a dry run that logs what it would do.
+
+on:
+  schedule:
+    - cron: "3 * * * *" # every hour, a few minutes past (GitHub may start it some minutes late)
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "check = describe the heat pump, run = normal hourly step, plan = show the plan, reset = back to normal setpoint"
+        type: choice
+        options: [check, run, plan, reset]
+        default: check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heating
+  cancel-in-progress: false
+
+jobs:
+  heating:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Heating step
+        run: node scripts/heating.mjs "${{ inputs.command || 'run' }}"
+        env:
+          MELCLOUD_EMAIL: ${{ secrets.MELCLOUD_EMAIL }}
+          MELCLOUD_PASSWORD: ${{ secrets.MELCLOUD_PASSWORD }}
+          HEAT_CONTROL: ${{ vars.HEAT_CONTROL }}
+          HEAT_BASE: ${{ vars.HEAT_BASE }}
+          HEAT_BOOST: ${{ vars.HEAT_BOOST }}
+          HEAT_DROP: ${{ vars.HEAT_DROP }}
+          HEAT_MIN: ${{ vars.HEAT_MIN }}
+          HEAT_MAX: ${{ vars.HEAT_MAX }}
+          CHEAP_HOURS: ${{ vars.CHEAP_HOURS }}
+          DEAR_HOURS: ${{ vars.DEAR_HOURS }}
+          MIN_SPREAD: ${{ vars.MIN_SPREAD }}
+          ZONE: ${{ vars.ZONE }}
+          DEVICE_INDEX: ${{ vars.DEVICE_INDEX }}
